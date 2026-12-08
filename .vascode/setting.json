@@ -1,0 +1,5 @@
+{
+    "java.project.requiredLibraries":[
+        "lib/**/*jar"
+    ]
+}
