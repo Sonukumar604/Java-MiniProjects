@@ -100,7 +100,7 @@ public class UtilityBillCalculator extends Frame implements ActionListener, Item
         GridBagConstraints gbc = new GridBagConstraints();
 
         Label titleLabel = new Label("UTILITY BILL CALCULATOR", Label.CENTER);
-        titleLabel.setFont(new Font("Arial", Font.BOLD, 22));
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 12));
         titleLabel.setForeground(new Color(25, 65, 110));
         addToGrid(this, titleLabel, 0, 0, 2, 1, 1.0, 0.0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.CENTER,
@@ -132,8 +132,9 @@ public class UtilityBillCalculator extends Frame implements ActionListener, Item
         connectionChoice.addItemListener(this);
 
         tariffLabel = new Label("", Label.LEFT);
-        tariffLabel.setForeground(new Color(90, 105, 130));
-        tariffLabel.setFont(new Font("Arial", Font.ITALIC, 12));
+        
+        tariffLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        tariffLabel.setForeground(new Color(25, 65, 110));
         addToGrid(inputPanel, tariffLabel, 0, 6, 2, 1, 1.0, 0.0,
                 GridBagConstraints.HORIZONTAL, GridBagConstraints.WEST,
                 new Insets(10, 14, 14, 14));
