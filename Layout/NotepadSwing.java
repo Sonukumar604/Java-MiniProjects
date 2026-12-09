@@ -56,7 +56,7 @@ public class NotepadSwing extends JFrame {
         formatMenu.add(fg);
         formatMenu.add(bg);
 
-        // Help Menu (Initialized before adding to menuBar)
+        
         helpMenu = new JMenu("Help");
         aboutItem = new JMenuItem("About");
         helpMenu.add(aboutItem);
