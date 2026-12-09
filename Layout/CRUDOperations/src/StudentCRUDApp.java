@@ -120,10 +120,10 @@ public class StudentCRUDApp extends Frame implements ActionListener {
              PreparedStatement pst = con.prepareStatement(sql)) {
 
             pst.setInt(1, id);
-            ResultSet rs = pst.executeQuery(); // executeQuery is used for SELECT
+            ResultSet rs = pst.executeQuery(); 
 
             if (rs.next()) {
-                // Fill the text boxes with data found in the database
+                
                 nameField.setText(rs.getString("name"));
                 courseField.setText(rs.getString("course"));
                 marksField.setText(String.valueOf(rs.getInt("marks")));
