@@ -1,15 +1,25 @@
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
+import java.util.Stack;
+
+
 import javax.swing.*;
+import javax.swing.event.*;
 
 public class NotepadSwing extends JFrame {
     JTextArea textArea;
+    
     JMenuBar menuBar;
     JMenu fileMenu, editMenu, formatMenu, helpMenu;
     JMenuItem newItem, openItem, saveItem, exitItem;
-    JMenuItem cutItem, copyItem, pasteItem, selectAllItem;
+    JMenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, selectAllItem;
     JMenuItem fg, bg, aboutItem;
+
+    Stack<String> undoStack = new Stack<>();
+    Stack<String> redoStack = new Stack<>();
+    String lastText = "";
+    boolean isUndoRedo = false;
 
     public NotepadSwing() {
         setTitle("Swing Notepad");
@@ -20,9 +30,21 @@ public class NotepadSwing extends JFrame {
         JScrollPane scrollPane = new JScrollPane(textArea);
         add(scrollPane, BorderLayout.CENTER);
 
+        textArea.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) {
+                recordHistory();
+            }
+
+            public void removeUpdate(DocumentEvent e) {
+                recordHistory();
+            }
+
+            public void changedUpdate(DocumentEvent e) {
+            }
+        });
+
         menuBar = new JMenuBar();
 
-        // File Menu
         fileMenu = new JMenu("File");
         newItem = new JMenuItem("New");
         openItem = new JMenuItem("Open");
@@ -35,20 +57,23 @@ public class NotepadSwing extends JFrame {
         fileMenu.addSeparator();
         fileMenu.add(exitItem);
 
-        // Edit Menu
         editMenu = new JMenu("Edit");
+        undoItem = new JMenuItem("Undo");
+        redoItem = new JMenuItem("Redo");
         cutItem = new JMenuItem("Cut");
         copyItem = new JMenuItem("Copy");
         pasteItem = new JMenuItem("Paste");
         selectAllItem = new JMenuItem("Select All");
 
+        editMenu.add(undoItem);
+        editMenu.add(redoItem);
+        editMenu.addSeparator();
         editMenu.add(cutItem);
         editMenu.add(copyItem);
         editMenu.add(pasteItem);
         editMenu.addSeparator();
         editMenu.add(selectAllItem);
 
-        // Format Menu (Initialized before adding items)
         formatMenu = new JMenu("Format");
         fg = new JMenuItem("Foreground");
         bg = new JMenuItem("Background");
@@ -56,7 +81,6 @@ public class NotepadSwing extends JFrame {
         formatMenu.add(fg);
         formatMenu.add(bg);
 
-        
         helpMenu = new JMenu("Help");
         aboutItem = new JMenuItem("About");
         helpMenu.add(aboutItem);
@@ -69,7 +93,12 @@ public class NotepadSwing extends JFrame {
 
         newItem.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
+                isUndoRedo = true;
+                undoStack.clear();
+                redoStack.clear();
+                lastText = "";
                 textArea.setText("");
+                isUndoRedo = false;
                 setTitle("Untitled - Swing Notepad");
             }
         });
@@ -83,14 +112,20 @@ public class NotepadSwing extends JFrame {
                     File file = chooser.getSelectedFile();
                     try {
                         BufferedReader reader = new BufferedReader(new FileReader(file));
+                        isUndoRedo = true;
+                        undoStack.clear();
+                        redoStack.clear();
                         textArea.setText("");
                         String line;
                         while ((line = reader.readLine()) != null) {
                             textArea.append(line + "\n");
                         }
                         reader.close();
+                        lastText = textArea.getText();
+                        isUndoRedo = false;
                         setTitle(file.getName() + " - Swing Notepad");
                     } catch (Exception ex) {
+                        isUndoRedo = false;
                         JOptionPane.showMessageDialog(NotepadSwing.this, "Cannot open file");
                     }
                 }
@@ -119,6 +154,32 @@ public class NotepadSwing extends JFrame {
         exitItem.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 System.exit(0);
+            }
+        });
+
+        undoItem.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                if (!undoStack.isEmpty()) {
+                    isUndoRedo = true;
+                    redoStack.push(textArea.getText());
+                    String prev = undoStack.pop();
+                    textArea.setText(prev);
+                    lastText = prev;
+                    isUndoRedo = false;
+                }
+            }
+        });
+
+        redoItem.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                if (!redoStack.isEmpty()) {
+                    isUndoRedo = true;
+                    undoStack.push(textArea.getText());
+                    String next = redoStack.pop();
+                    textArea.setText(next);
+                    lastText = next;
+                    isUndoRedo = false;
+                }
             }
         });
 
@@ -171,6 +232,17 @@ public class NotepadSwing extends JFrame {
         });
 
         setVisible(true);
+    }
+
+    private void recordHistory() {
+        if (!isUndoRedo) {
+            String current = textArea.getText();
+            if (!current.equals(lastText)) {
+                undoStack.push(lastText);
+                redoStack.clear();
+                lastText = current;
+            }
+        }
     }
 
     public static void main(String[] args) {
