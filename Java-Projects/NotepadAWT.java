@@ -3,18 +3,21 @@ import java.awt.datatransfer.*;
 import java.awt.event.*;
 import java.io.*;
 import java.util.Stack;
+import javax.swing.*;
+import javax.swing.event.*;
 
-public class NotepadAWT implements ActionListener, ItemListener, TextListener {
+public class NotepadAWT implements ActionListener, ItemListener, DocumentListener {
 
     Frame frame;
-    TextArea textArea;
+    JTextArea textArea;
+    JScrollPane scrollPane;
     MenuBar menuBar;
     Menu fileMenu, editMenu, formatMenu, colorMenu;
     MenuItem newItem, openItem, saveItem, saveAsItem, exitItem;
     MenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, selectAllItem;
     CheckboxMenuItem wordWrapItem;
     Menu fontMenu, fontSizeMenu;
-    MenuItem fontArial, fontConsolas, fontTimes;
+    MenuItem fontArial, fontConsolas, fontTimes, customFontItem;
     MenuItem size12, size16, size20, size24;
 
     Menu fgColorMenu, bgColorMenu;
@@ -23,6 +26,7 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
 
     File currentFile = null;
     String currentFont = "Consolas";
+    int currentFontStyle = Font.PLAIN;
     int currentFontSize = 16;
 
     Stack<String> undoStack = new Stack<>();
@@ -35,10 +39,14 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
         frame.setSize(800, 600);
         frame.setLayout(new BorderLayout());
 
-        textArea = new TextArea("", 0, 0, TextArea.SCROLLBARS_BOTH);
-        textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
-        textArea.addTextListener(this);
-        frame.add(textArea, BorderLayout.CENTER);
+        textArea = new JTextArea();
+        textArea.setFont(new Font(currentFont, currentFontStyle, currentFontSize));
+        textArea.getDocument().addDocumentListener(this);
+
+        scrollPane = new JScrollPane(textArea);
+        scrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        scrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        frame.add(scrollPane, BorderLayout.CENTER);
 
         createMenuBar();
         frame.setMenuBar(menuBar);
@@ -85,6 +93,8 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
         fontArial = createMenuItem("Arial", fontMenu);
         fontConsolas = createMenuItem("Consolas", fontMenu);
         fontTimes = createMenuItem("Times New Roman", fontMenu);
+        fontMenu.addSeparator();
+        customFontItem = createMenuItem("More Fonts...", fontMenu);
         formatMenu.add(fontMenu);
 
         fontSizeMenu = new Menu("Font Size");
@@ -130,28 +140,11 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
     }
 
     private void toggleWordWrap(boolean wrap) {
-        String currentText = textArea.getText();
-        int caretPos = textArea.getCaretPosition();
-        Font f = textArea.getFont();
-        Color fg = textArea.getForeground();
-        Color bg = textArea.getBackground();
-
-        frame.remove(textArea);
-
-        int scrollbars = wrap ? TextArea.SCROLLBARS_VERTICAL_ONLY : TextArea.SCROLLBARS_BOTH;
-        textArea = new TextArea(currentText, 0, 0, scrollbars);
-        textArea.setFont(f);
-        textArea.setForeground(fg);
-        textArea.setBackground(bg);
-        textArea.setCaretPosition(caretPos);
-        textArea.addTextListener(this);
-
-        frame.add(textArea, BorderLayout.CENTER);
-        frame.validate();
+        textArea.setLineWrap(wrap);
+        textArea.setWrapStyleWord(wrap);
     }
 
-    @Override
-    public void textValueChanged(TextEvent te) {
+    private void recordTextChange() {
         if (!isUndoOrRedo) {
             String currentText = textArea.getText();
             if (!currentText.equals(lastSavedState)) {
@@ -160,6 +153,21 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
                 redoStack.clear();
             }
         }
+    }
+
+    @Override
+    public void insertUpdate(DocumentEvent e) {
+        recordTextChange();
+    }
+
+    @Override
+    public void removeUpdate(DocumentEvent e) {
+        recordTextChange();
+    }
+
+    @Override
+    public void changedUpdate(DocumentEvent e) {
+        recordTextChange();
     }
 
     @Override
@@ -202,30 +210,37 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
                 isUndoOrRedo = false;
             }
         } else if (src == cutItem) {
-            copyToClipboard();
-            textArea.replaceRange("", textArea.getSelectionStart(), textArea.getSelectionEnd());
+            textArea.cut();
         } else if (src == copyItem) {
-            copyToClipboard();
+            textArea.copy();
         } else if (src == pasteItem) {
-            pasteFromClipboard();
+            textArea.paste();
         } else if (src == selectAllItem) {
             textArea.selectAll();
         } else if (src == fontArial || src == fontConsolas || src == fontTimes) {
             currentFont = ae.getActionCommand();
-            textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
+            applyFont();
+        } else if (src == customFontItem) {
+            chooseFontSwing();
         } else if (src == size12 || src == size16 || src == size20 || src == size24) {
             currentFontSize = Integer.parseInt(ae.getActionCommand());
-            textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
+            applyFont();
         } else if (src == fgBlack) {
             textArea.setForeground(Color.BLACK);
+            textArea.setCaretColor(Color.BLACK);
         } else if (src == fgWhite) {
             textArea.setForeground(Color.WHITE);
+            textArea.setCaretColor(Color.WHITE);
         } else if (src == fgRed) {
             textArea.setForeground(Color.RED);
+            textArea.setCaretColor(Color.RED);
         } else if (src == fgBlue) {
             textArea.setForeground(Color.BLUE);
+            textArea.setCaretColor(Color.BLUE);
         } else if (src == fgGreen) {
-            textArea.setForeground(new Color(0, 128, 0));
+            Color darkGreen = new Color(0, 128, 0);
+            textArea.setForeground(darkGreen);
+            textArea.setCaretColor(darkGreen);
         } else if (src == bgWhite) {
             textArea.setBackground(Color.WHITE);
         } else if (src == bgBlack) {
@@ -237,23 +252,45 @@ public class NotepadAWT implements ActionListener, ItemListener, TextListener {
         }
     }
 
-    private void copyToClipboard() {
-        String selected = textArea.getSelectedText();
-        if (selected != null && !selected.isEmpty()) {
-            StringSelection selection = new StringSelection(selected);
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, null);
-        }
+    private void applyFont() {
+        Font updatedFont = new Font(currentFont, currentFontStyle, currentFontSize);
+        textArea.setFont(updatedFont);
+        textArea.repaint();
     }
 
-    private void pasteFromClipboard() {
-        try {
-            Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-            if (clipboard.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
-                String data = (String) clipboard.getData(DataFlavor.stringFlavor);
-                textArea.replaceRange(data, textArea.getSelectionStart(), textArea.getSelectionEnd());
+    private void chooseFontSwing() {
+        String[] fonts = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
+        String[] styles = {"Plain", "Bold", "Italic", "Bold Italic"};
+        Integer[] sizes = {10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 48};
+
+        JComboBox<String> fontBox = new JComboBox<>(fonts);
+        fontBox.setSelectedItem(currentFont);
+
+        JComboBox<String> styleBox = new JComboBox<>(styles);
+        styleBox.setSelectedIndex(currentFontStyle);
+
+        JComboBox<Integer> sizeBox = new JComboBox<>(sizes);
+        sizeBox.setEditable(true);
+        sizeBox.setSelectedItem(currentFontSize);
+
+        JPanel panel = new JPanel(new GridLayout(3, 2, 10, 10));
+        panel.add(new JLabel("Font Family:"));
+        panel.add(fontBox);
+        panel.add(new JLabel("Font Style:"));
+        panel.add(styleBox);
+        panel.add(new JLabel("Font Size:"));
+        panel.add(sizeBox);
+
+        int option = JOptionPane.showConfirmDialog(frame, panel, "Select Font", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (option == JOptionPane.OK_OPTION) {
+            currentFont = (String) fontBox.getSelectedItem();
+            currentFontStyle = styleBox.getSelectedIndex();
+            try {
+                currentFontSize = Integer.parseInt(sizeBox.getSelectedItem().toString().trim());
+            } catch (NumberFormatException e) {
+                currentFontSize = 16;
             }
-        } catch (Exception ex) {
-            showMessage("Clipboard Error", "Could not paste text: " + ex.getMessage());
+            applyFont();
         }
     }
 
