@@ -152,10 +152,8 @@ public class StudentCRUDApp extends Frame implements ActionListener {
                 int marks = rs.getInt("marks");
                 data = data + id + "\t\t" + name + "\t\t" + course + "\t\t" + marks + "\n";
             }
-
             displayArea.setText(data);
             statusLabel.setText("All student records loaded.");
-
         } catch (Exception ex) {
             statusLabel.setText("Error: " + ex.getMessage());
         }
