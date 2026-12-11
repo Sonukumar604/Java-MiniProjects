@@ -3,10 +3,11 @@ import java.awt.event.*;
 import java.sql.*;
 
 public class StudentCRUDApp extends Frame implements ActionListener {
-   
-    Panel buttonPanel, formPanel;
-    Button createBtn, updateBtn, deleteBtn, clearBtn, searchBtn;
+
+    Panel buttonPanel, formPanel, bottomPanel;
+    Button createBtn, readBtn, updateBtn, deleteBtn, clearBtn;
     TextField idField, nameField, courseField, marksField;
+    TextArea displayArea;
     Label statusLabel;
 
     String url = "jdbc:mysql://localhost:3306/school_db";
@@ -15,68 +16,96 @@ public class StudentCRUDApp extends Frame implements ActionListener {
 
     public StudentCRUDApp() {
         setTitle("Student Management - Pure AWT CRUD");
-        setSize(550, 400);
+        setSize(580, 500);
         setLayout(new BorderLayout(10, 10));
 
         buttonPanel = new Panel(new FlowLayout());
         createBtn = new Button("Create");
-        searchBtn = new Button("Search");
+        readBtn = new Button("Read");
         updateBtn = new Button("Update");
         deleteBtn = new Button("Delete");
-        clearBtn  = new Button("Clear");
+        clearBtn = new Button("Clear");
 
-     
-        Button[] buttons = {createBtn, searchBtn, updateBtn, deleteBtn, clearBtn};
-        for (Button btn : buttons) {
-            buttonPanel.add(btn);
-            btn.addActionListener(this);
-        }
+        buttonPanel.add(createBtn);
+        buttonPanel.add(searchBtn);
+        buttonPanel.add(updateBtn);
+        buttonPanel.add(deleteBtn);
+        buttonPanel.add(clearBtn);
+
         add(buttonPanel, BorderLayout.NORTH);
 
-        formPanel = new Panel(new GridLayout(4, 2, 10, 15));
-
+        formPanel = new Panel(new GridLayout(4, 2, 10, 12));
         formPanel.add(new Label("Student ID:"));
         idField = new TextField();
         formPanel.add(idField);
-
         formPanel.add(new Label("Name:"));
         nameField = new TextField();
         formPanel.add(nameField);
-
         formPanel.add(new Label("Course:"));
         courseField = new TextField();
         formPanel.add(courseField);
-
         formPanel.add(new Label("Marks:"));
         marksField = new TextField();
         formPanel.add(marksField);
 
         add(formPanel, BorderLayout.CENTER);
 
-        statusLabel = new Label("Status: Ready");
-        add(statusLabel, BorderLayout.SOUTH);
+        bottomPanel = new Panel(new BorderLayout(5, 5));
 
+        displayArea = new TextArea(10, 50);
+        displayArea.setEditable(false);
+        displayArea.setFont(new Font("Monospaced", Font.PLAIN, 13));
+
+        statusLabel = new Label("Status: Ready");
+
+        bottomPanel.add(displayArea, BorderLayout.CENTER);
+        bottomPanel.add(statusLabel, BorderLayout.SOUTH);
+
+        add(bottomPanel, BorderLayout.SOUTH);
+
+        createBtn.addActionListener(this);
+        searchBtn.addActionListener(this);
+        updateBtn.addActionListener(this);
+        deleteBtn.addActionListener(this);
+        clearBtn.addActionListener(this);
         addWindowListener(new WindowAdapter() {
             public void windowClosing(WindowEvent e) {
                 dispose();
                 System.exit(0);
             }
         });
-
+        showAllStudents();
         setVisible(true);
     }
-
-    
     private Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, user, password);
     }
 
-    @Override
+    private void showAllStudents() {
+        String data = "ID\t\tName\t\tCourse\t\tMarks\n";
+        data = data + "-------------------\n";
+        String sql = "SELECT * FROM students";
+             try (Connection con = getConnection();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                int id = rs.getInt("id");
+                String name = rs.getString("name");
+                String course = rs.getString("course");
+                int marks = rs.getInt("marks");
+                data = data + id + "\t\t" + name + "\t\t" + course + "\t\t" + marks + "\n";
+            }
+            displayArea.setText(data);
+        } catch (Exception ex) {
+            statusLabel.setText("Error: " + ex.getMessage());
+        }
+    }
+
     public void actionPerformed(ActionEvent e) {
         if (e.getSource() == createBtn) {
             createStudent();
-        } else if (e.getSource() == searchBtn) {
-            searchStudent();
+        } else if (e.getSource() == readBtn) {
+            readStudent();
         } else if (e.getSource() == updateBtn) {
             updateStudent();
         } else if (e.getSource() == deleteBtn) {
@@ -87,100 +116,111 @@ public class StudentCRUDApp extends Frame implements ActionListener {
     }
 
     private void createStudent() {
-        
-        int id = Integer.parseInt(idField.getText().trim());
-        String name = nameField.getText().trim();
-        String course = courseField.getText().trim();
-        int marks = Integer.parseInt(marksField.getText().trim());
+        try {
+            int id = Integer.parseInt(idField.getText().trim());
+            String name = nameField.getText().trim();
+            String course = courseField.getText().trim();
+            int marks = Integer.parseInt(marksField.getText().trim());
 
-        String sql = "INSERT INTO students (id, name, course, marks) VALUES (?, ?, ?, ?)";
+            String sql = "INSERT INTO students (id, name, course, marks) VALUES (?, ?, ?, ?)";
 
-        try (Connection con = getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+            try (Connection con = getConnection();
+                 PreparedStatement ps = con.prepareStatement(sql)) {
 
-            pst.setInt(1, id);
-            pst.setString(2, name);
-            pst.setString(3, course);
-            pst.setInt(4, marks);
+                ps.setInt(1, id);
+                ps.setString(2, name);
+                ps.setString(3, course);
+                ps.setInt(4, marks);
 
-            int rows = pst.executeUpdate();
-            if (rows > 0) {
-                statusLabel.setText("Status: Student added successfully!");
+                int rows = ps.executeUpdate();
+                if (rows > 0) {
+                    statusLabel.setText("Student created successfully!");
+                    clearFields();
+                    showAllStudents();
+                }
             }
-        } catch (Exception ex) {
-            statusLabel.setText("Error: " + ex.getMessage());
+        } catch (NumberFormatException ex) {
+            statusLabel.setText("Error: ID and Marks must be valid numbers.");
+        } catch (SQLException ex) {
+            statusLabel.setText("Database Error: " + ex.getMessage());
         }
     }
 
-    private void searchStudent() {
-        int id = Integer.parseInt(idField.getText().trim());
-        String sql = "SELECT * FROM students WHERE id = ?";
-
-        try (Connection con = getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
-
-            pst.setInt(1, id);
-            ResultSet rs = pst.executeQuery(); 
-
-            if (rs.next()) {
-                
-                nameField.setText(rs.getString("name"));
-                courseField.setText(rs.getString("course"));
-                marksField.setText(String.valueOf(rs.getInt("marks")));
-                statusLabel.setText("Status: Student found!");
-            } else {
-                statusLabel.setText("Status: No student found with ID " + id);
+    private void readStudent() {
+        String data = "ID\t\tName\t\tCourse\t\tMarks\n";
+        data = data + "-------------------\n";
+        String sql = "SELECT * FROM students";
+             try (Connection con = getConnection();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                int id = rs.getInt("id");
+                String name = rs.getString("name");
+                String course = rs.getString("course");
+                int marks = rs.getInt("marks");
+                data = data + id + "\t\t" + name + "\t\t" + course + "\t\t" + marks + "\n";
             }
+            displayArea.setText(data);
         } catch (Exception ex) {
             statusLabel.setText("Error: " + ex.getMessage());
         }
     }
 
     private void updateStudent() {
-        int id = Integer.parseInt(idField.getText().trim());
-        String name = nameField.getText().trim();
-        String course = courseField.getText().trim();
-        int marks = Integer.parseInt(marksField.getText().trim());
+        try {
+            int id = Integer.parseInt(idField.getText().trim());
+            String name = nameField.getText().trim();
+            String course = courseField.getText().trim();
+            int marks = Integer.parseInt(marksField.getText().trim());
 
-        String sql = "UPDATE students SET name = ?, course = ?, marks = ? WHERE id = ?";
+            String sql = "UPDATE students SET name = ?, course = ?, marks = ? WHERE id = ?";
 
-        try (Connection con = getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+            try (Connection con = getConnection();
+                 PreparedStatement ps = con.prepareStatement(sql)) {
 
-            pst.setString(1, name);
-            pst.setString(2, course);
-            pst.setInt(3, marks);
-            pst.setInt(4, id);
+                ps.setString(1, name);
+                ps.setString(2, course);
+                ps.setInt(3, marks);
+                ps.setInt(4, id);
 
-            int rows = pst.executeUpdate();
-            if (rows > 0) {
-                statusLabel.setText("Status: Student updated successfully!");
-            } else {
-                statusLabel.setText("Status: ID not found to update.");
+                int rows = ps.executeUpdate();
+                if (rows > 0) {
+                    statusLabel.setText("Student updated successfully!");
+                    showAllStudents();
+                } else {
+                    statusLabel.setText("No student found with ID: " + id);
+                }
             }
-        } catch (Exception ex) {
-            statusLabel.setText("Error: " + ex.getMessage());
+        } catch (NumberFormatException ex) {
+            statusLabel.setText("Error: ID and Marks must be valid numbers.");
+        } catch (SQLException ex) {
+            statusLabel.setText("Database Error: " + ex.getMessage());
         }
     }
 
     private void deleteStudent() {
-        int id = Integer.parseInt(idField.getText().trim());
-        String sql = "DELETE FROM students WHERE id = ?";
+        try {
+            int id = Integer.parseInt(idField.getText().trim());
+            String sql = "DELETE FROM students WHERE id = ?";
 
-        try (Connection con = getConnection();
-             PreparedStatement pst = con.prepareStatement(sql)) {
+            try (Connection con = getConnection();
+                 PreparedStatement ps = con.prepareStatement(sql)) {
 
-            pst.setInt(1, id);
+                ps.setInt(1, id);
 
-            int rows = pst.executeUpdate();
-            if (rows > 0) {
-                clearFields();
-                statusLabel.setText("Status: Student deleted!");
-            } else {
-                statusLabel.setText("Status: ID not found to delete.");
+                int rows = ps.executeUpdate();
+                if (rows > 0) {
+                    clearFields();
+                    statusLabel.setText("Student deleted successfully!");
+                    showAllStudents();
+                } else {
+                    statusLabel.setText("No student found with ID: " + id);
+                }
             }
-        } catch (Exception ex) {
-            statusLabel.setText("Error: " + ex.getMessage());
+        } catch (NumberFormatException ex) {
+            statusLabel.setText("Error: Enter a valid numeric ID.");
+        } catch (SQLException ex) {
+            statusLabel.setText("Database Error: " + ex.getMessage());
         }
     }
 
