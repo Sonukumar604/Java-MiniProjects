@@ -26,6 +26,7 @@ class StudentDemo extends JFrame {
 
         buttonPanel.add(bCreate);
         buttonPanel.add(bRead);
+        
         buttonPanel.add(bSearch);
         buttonPanel.add(bUpdate);
         buttonPanel.add(bDelete);
@@ -38,7 +39,6 @@ class StudentDemo extends JFrame {
         formPanel.add(new JLabel("ID:"));
         tId = new JTextField(20);
         formPanel.add(tId);
-
         formPanel.add(new JLabel("Name:"));
         tName = new JTextField(20);
         formPanel.add(tName);
@@ -46,6 +46,7 @@ class StudentDemo extends JFrame {
         formPanel.add(new JLabel("Course:"));
         tCourse = new JTextField(20);
         formPanel.add(tCourse);
+
 
         formPanel.add(new JLabel("Marks:"));
         tMarks = new JTextField(20);

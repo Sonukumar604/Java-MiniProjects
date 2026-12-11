@@ -1,435 +1,195 @@
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
-import java.util.Stack;
 import javax.swing.*;
-import javax.swing.event.*;
+import javax.swing.undo.UndoManager;
 
 public class NotepadSwing implements ActionListener {
-    JFrame window;
+
+    JFrame frame;
     JTextArea textArea;
-    JScrollPane scrollpane;
-    boolean wordWrapOn = false;
-    JMenuBar menubar;
-    JMenu filemenu, editmenu, formatmenu, colormenu;
-    JMenuItem iNew, iOpen, iSave, iSaveAs, iExit;
-    JMenuItem iUndo, iRedo, iWrap;
-    JMenu iFontSize, iFontStyle;
-    JMenuItem iFontArial, iFontCSMS, iFontTNR, iFont8, iFont12, iFont16, iFont20, iFont24, iFont28;
-    JMenuItem iwhite, iblack, iblue;
+    JScrollPane scrollPane;
+    JMenuBar menuBar;
+    JMenu fileMenu, editMenu, formatMenu, colorMenu;
+    JMenuItem newItem, openItem, saveItem, exitItem;
+    JMenuItem undoItem, redoItem, cutItem, copyItem, pasteItem, selectAllItem;
+    JCheckBoxMenuItem wordWrapItem;
+    JMenu fontMenu, fontSizeMenu;
+    JMenuItem fontArial, fontConsolas, fontTimes;
+    JMenuItem size12, size16, size20, size24;
 
-    String fileName;
-    String fileAddress;
-    String selectedFont;
-    Font arail, comicSansMS, timesNewRoman;
+    JMenuItem foregroundColorItem, backgroundColorItem;
 
-    Stack<String> undoStack = new Stack<>();
-    Stack<String> redoStack = new Stack<>();
-    String lastText = "";
-    boolean isUndoRedo = false;
-
-    public static void main(String[] args) {
-        new NotepadSwing();
-    }
+    UndoManager undoManager = new UndoManager();
+    String currentFont = "Consolas";
+    int currentFontSize = 16;
 
     public NotepadSwing() {
-        createWindow();
-        createTexArea();
-        createMenu();
-        createFileMenu();
-        createEditMenu();
-        createformatMenu();
-        selectedFont = "Arial";
-        createFont(16);
-        wordWrap();
-        window.setVisible(true);
-    }
+        frame = new JFrame("Notepad");
+        frame.setSize(800, 600);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-    public void createWindow() {
-        window = new JFrame("Notepad");
-        window.setSize(600, 500);
-        window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-    }
-
-    public void createTexArea() {
         textArea = new JTextArea();
-        textArea.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) {
-                recordHistory();
-            }
+        textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
+        textArea.getDocument().addUndoableEditListener(e -> undoManager.addEdit(e.getEdit()));
 
-            public void removeUpdate(DocumentEvent e) {
-                recordHistory();
-            }
+        scrollPane = new JScrollPane(textArea);
+        frame.add(scrollPane);
 
-            public void changedUpdate(DocumentEvent e) {
-            }
-        });
-        scrollpane = new JScrollPane(textArea, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        window.add(scrollpane);
+        createMenuBar();
+        frame.setJMenuBar(menuBar);
+        frame.setVisible(true);
     }
 
-    public void createMenu() {
-        menubar = new JMenuBar();
-        window.setJMenuBar(menubar);
+    private void createMenuBar() {
+        menuBar = new JMenuBar();
 
-        filemenu = new JMenu("File");
-        menubar.add(filemenu);
+        fileMenu = new JMenu("File");
+        newItem = createMenuItem("New", fileMenu);
+        openItem = createMenuItem("Open", fileMenu);
+        saveItem = createMenuItem("Save", fileMenu);
+        fileMenu.addSeparator();
+        exitItem = createMenuItem("Exit", fileMenu);
+        menuBar.add(fileMenu);
 
-        editmenu = new JMenu("Edit");
-        menubar.add(editmenu);
+   
+        editMenu = new JMenu("Edit");
+        undoItem = createMenuItem("Undo", editMenu);
+        redoItem = createMenuItem("Redo", editMenu);
+        editMenu.addSeparator();
+        cutItem = createMenuItem("Cut", editMenu);
+        copyItem = createMenuItem("Copy", editMenu);
+        pasteItem = createMenuItem("Paste", editMenu);
+        editMenu.addSeparator();
+        selectAllItem = createMenuItem("Select All", editMenu);
+        menuBar.add(editMenu);
 
-        formatmenu = new JMenu("Format");
-        menubar.add(formatmenu);
+        formatMenu = new JMenu("Format");
+        wordWrapItem = new JCheckBoxMenuItem("Word Wrap");
+        wordWrapItem.addActionListener(e -> wordWrap());
+        formatMenu.add(wordWrapItem);
 
-        colormenu = new JMenu("Color");
-        menubar.add(colormenu);
+        fontMenu = new JMenu("Font");
+        fontArial = createMenuItem("Arial", fontMenu);
+        fontConsolas = createMenuItem("Consolas", fontMenu);
+        fontTimes = createMenuItem("Times New Roman", fontMenu);
+        formatMenu.add(fontMenu);
+
+        fontSizeMenu = new JMenu("Font Size");
+        size12 = createMenuItem("12", fontSizeMenu);
+        size16 = createMenuItem("16", fontSizeMenu);
+        size20 = createMenuItem("20", fontSizeMenu);
+        size24 = createMenuItem("24", fontSizeMenu);
+        formatMenu.add(fontSizeMenu);
+        menuBar.add(formatMenu);
+
+        colorMenu = new JMenu("Color");
+        foregroundColorItem = createMenuItem("Foreground Color", colorMenu);
+        backgroundColorItem = createMenuItem("Background Color", colorMenu);
+        menuBar.add(colorMenu);
     }
 
-    public void createFileMenu() {
-        iNew = new JMenuItem("New");
-        iNew.addActionListener(this);
-        iNew.setActionCommand("New");
-        filemenu.add(iNew);
-
-        iOpen = new JMenuItem("Open");
-        iOpen.addActionListener(this);
-        iOpen.setActionCommand("Open");
-        filemenu.add(iOpen);
-
-        iSave = new JMenuItem("Save");
-        iSave.addActionListener(this);
-        iSave.setActionCommand("Save");
-        filemenu.add(iSave);
-
-        iSaveAs = new JMenuItem("Save As");
-        iSaveAs.addActionListener(this);
-        iSaveAs.setActionCommand("SaveAs");
-        filemenu.add(iSaveAs);
-
-        iExit = new JMenuItem("Exit");
-        iExit.addActionListener(this);
-        iExit.setActionCommand("Exit");
-        filemenu.add(iExit);
+    private JMenuItem createMenuItem(String title, JMenu parent) {
+        JMenuItem item = new JMenuItem(title);
+        item.addActionListener(this);
+        parent.add(item);
+        return item;
     }
 
-    public void createEditMenu() {
-        iUndo = new JMenuItem("Undo");
-        iUndo.addActionListener(this);
-        iUndo.setActionCommand("Undo");
-        editmenu.add(iUndo);
-
-        iRedo = new JMenuItem("Redo");
-        iRedo.addActionListener(this);
-        iRedo.setActionCommand("Redo");
-        editmenu.add(iRedo);
+    private void wordWrap() {
+        boolean wrap = wordWrapItem.isSelected();
+        textArea.setLineWrap(wrap);
+        textArea.setWrapStyleWord(wrap);
     }
 
-    public void createformatMenu() {
-        iWrap = new JMenuItem("Word Wrap: Off");
-        iWrap.addActionListener(this);
-        iWrap.setActionCommand("Word Wrap");
-        formatmenu.add(iWrap);
-
-        iFontStyle = new JMenu("Font Style");
-        formatmenu.add(iFontStyle);
-
-        iFontArial = new JMenuItem("Arial");
-        iFontArial.addActionListener(this);
-        iFontArial.setActionCommand("Arial");
-        iFontStyle.add(iFontArial);
-
-        iFontCSMS = new JMenuItem("Comic Sans MS");
-        iFontCSMS.addActionListener(this);
-        iFontCSMS.setActionCommand("Comic Sans MS");
-        iFontStyle.add(iFontCSMS);
-
-        iFontTNR = new JMenuItem("Times New Roman");
-        iFontTNR.addActionListener(this);
-        iFontTNR.setActionCommand("Times New Roman");
-        iFontStyle.add(iFontTNR);
-
-        iFontSize = new JMenu("Font");
-        formatmenu.add(iFontSize);
-
-        iFont8 = new JMenuItem("8");
-        iFont8.addActionListener(this);
-        iFont8.setActionCommand("size8");
-        iFontSize.add(iFont8);
-
-        iFont12 = new JMenuItem("12");
-        iFont12.addActionListener(this);
-        iFont12.setActionCommand("size12");
-        iFontSize.add(iFont12);
-
-        iFont16 = new JMenuItem("16");
-        iFont16.addActionListener(this);
-        iFont16.setActionCommand("size16");
-        iFontSize.add(iFont16);
-
-        iFont20 = new JMenuItem("20");
-        iFont20.addActionListener(this);
-        iFont20.setActionCommand("size20");
-        iFontSize.add(iFont20);
-
-        iFont24 = new JMenuItem("24");
-        iFont24.addActionListener(this);
-        iFont24.setActionCommand("size24");
-        iFontSize.add(iFont24);
-
-        iFont28 = new JMenuItem("28");
-        iFont28.addActionListener(this);
-        iFont28.setActionCommand("size28");
-        iFontSize.add(iFont28);
-
-        iwhite = new JMenuItem("White");
-        iwhite.addActionListener(this);
-        iwhite.setActionCommand("white");
-        colormenu.add(iwhite);
-
-        iblack = new JMenuItem("Black");
-        iblack.addActionListener(this);
-        iblack.setActionCommand("black");
-        colormenu.add(iblack);
-
-        iblue = new JMenuItem("Blue");
-        iblue.addActionListener(this);
-        iblue.setActionCommand("blue");
-        colormenu.add(iblue);
-    }
-
-    public void newFile() {
-        isUndoRedo = true;
-        undoStack.clear();
-        redoStack.clear();
-        lastText = "";
-        textArea.setText("");
-        isUndoRedo = false;
-        window.setTitle("New");
-        fileName = null;
-        fileAddress = null;
-    }
-
-    public void Open() {
-        FileDialog fd = new FileDialog(window, "Open", FileDialog.LOAD);
-        fd.setVisible(true);
-        if (fd.getFile() != null) {
-            fileName = fd.getFile();
-            fileAddress = fd.getDirectory();
-            window.setTitle(fileName);
-            try {
-                BufferedReader br = new BufferedReader(new FileReader(fileAddress + fileName));
-                isUndoRedo = true;
-                undoStack.clear();
-                redoStack.clear();
-                textArea.setText("");
-                String line = null;
-                while ((line = br.readLine()) != null) {
-                    textArea.append(line + "\n");
-                }
-                br.close();
-                lastText = textArea.getText();
-                isUndoRedo = false;
-            } catch (Exception e) {
-                isUndoRedo = false;
-                System.out.println("File not found");
-            }
+    
+    private void changeForegroundColor() {
+        Color chosenColor = JColorChooser.showDialog(
+                frame,
+                "Choose Foreground (Text) Color",
+                textArea.getForeground()
+        );
+        if (chosenColor != null) {
+            textArea.setForeground(chosenColor);
         }
     }
 
-    public void save() {
-        if (fileName == null) {
-            saveAs();
-        } else {
-            try {
-                FileWriter fw = new FileWriter(fileAddress + fileName);
-                fw.write(textArea.getText());
-                fw.close();
-            } catch (Exception e) {
-                System.out.println("something went wrong");
-            }
+    private void changeBackgroundColor() {
+        Color chosenColor = JColorChooser.showDialog(
+                frame,
+                "Choose Background Color",
+                textArea.getBackground()
+        );
+        if (chosenColor != null) {
+            textArea.setBackground(chosenColor);
         }
     }
 
-    public void saveAs() {
-        FileDialog fd = new FileDialog(window, "Save", FileDialog.SAVE);
-        fd.setVisible(true);
-        if (fd.getFile() != null) {
-            fileName = fd.getFile();
-            fileAddress = fd.getDirectory();
-            window.setTitle(fileName);
-            try {
-                FileWriter fw = new FileWriter(fileAddress + fileName);
-                fw.write(textArea.getText());
-                fw.close();
-            } catch (Exception ex) {
-                System.out.println("Something Wrong here!!");
-            }
-        }
-    }
-
-    public void exit() {
-        System.exit(0);
-    }
-
-    public void recordHistory() {
-        if (!isUndoRedo) {
-            String current = textArea.getText();
-            if (!current.equals(lastText)) {
-                undoStack.push(lastText);
-                redoStack.clear();
-                lastText = current;
-            }
-        }
-    }
-
-    public void undo() {
-        if (!undoStack.isEmpty()) {
-            isUndoRedo = true;
-            redoStack.push(textArea.getText());
-            String prev = undoStack.pop();
-            textArea.setText(prev);
-            lastText = prev;
-            isUndoRedo = false;
-        }
-    }
-
-    public void redo() {
-        if (!redoStack.isEmpty()) {
-            isUndoRedo = true;
-            undoStack.push(textArea.getText());
-            String next = redoStack.pop();
-            textArea.setText(next);
-            lastText = next;
-            isUndoRedo = false;
-        }
-    }
-
-    public void wordWrap() {
-        if (wordWrapOn == false) {
-            wordWrapOn = true;
-            textArea.setLineWrap(true);
-            textArea.setWrapStyleWord(true);
-            iWrap.setText("Word Wrap: On");
-        } else if (wordWrapOn == true) {
-            wordWrapOn = false;
-            textArea.setLineWrap(false);
-            textArea.setWrapStyleWord(false);
-            iWrap.setText("Word Wrap: Off");
-        }
-    }
-
-    public void createFont(int fontSize) {
-        arail = new Font("Arial", Font.PLAIN, fontSize);
-        comicSansMS = new Font("Comic Sans MS", Font.PLAIN, fontSize);
-        timesNewRoman = new Font("Times New Roman", Font.PLAIN, fontSize);
-        setFont(selectedFont);
-    }
-
-    public void setFont(String font) {
-        selectedFont = font;
-
-        switch (selectedFont) {
-            case "Arial":
-                textArea.setFont(arail);
-                break;
-            case "Comic Sans MS":
-                textArea.setFont(comicSansMS);
-                break;
-            case "Times New Roman":
-                textArea.setFont(timesNewRoman);
-                break;
-            default:
-                break;
-        }
-    }
-
-    public void createColor(String color) {
-        switch (color) {
-            case "white":
-                window.getContentPane().setBackground(Color.white);
-                textArea.setBackground(Color.WHITE);
-                textArea.setForeground(Color.BLACK);
-                break;
-            case "black":
-                window.getContentPane().setBackground(Color.black);
-                textArea.setBackground(Color.BLACK);
-                textArea.setForeground(Color.WHITE);
-                break;
-            case "blue":
-                window.getContentPane().setBackground(Color.BLUE);
-                textArea.setBackground(Color.BLUE);
-                textArea.setForeground(Color.WHITE);
-                break;
-        }
-    }
-
+    @Override
     public void actionPerformed(ActionEvent ae) {
-        String command = ae.getActionCommand();
+        Object src = ae.getSource();
 
-        switch (command) {
-            case "New":
-                newFile();
-                break;
-            case "Open":
-                Open();
-                break;
-            case "Save":
-                save();
-                break;
-            case "SaveAs":
-                saveAs();
-                break;
-            case "Exit":
-                exit();
-                break;
-            case "Undo":
-                undo();
-                break;
-            case "Redo":
-                redo();
-                break;
-            case "Word Wrap":
-                wordWrap();
-                break;
-            case "Arial":
-                setFont(command);
-                break;
-            case "Comic Sans MS":
-                setFont(command);
-                break;
-            case "Times New Roman":
-                setFont(command);
-                break;
-            case "size8":
-                createFont(8);
-                break;
-            case "size12":
-                createFont(12);
-                break;
-            case "size16":
-                createFont(16);
-                break;
-            case "size20":
-                createFont(20);
-                break;
-            case "size24":
-                createFont(24);
-                break;
-            case "size28":
-                createFont(28);
-                break;
-            case "black":
-                createColor(command);
-                break;
-            case "white":
-                createColor(command);
-                break;
-            case "blue":
-                createColor(command);
-                break;
-            default:
+        if (src == newItem) {
+            textArea.setText("");
+            frame.setTitle("Untitled - Notepad");
+        } else if (src == openItem) {
+            openFile();
+        } else if (src == saveItem) {
+            saveFile();
+        } else if (src == exitItem) {
+            System.exit(0);
+        } else if (src == undoItem && undoManager.canUndo()) {
+            undoManager.undo();
+        } else if (src == redoItem && undoManager.canRedo()) {
+            undoManager.redo();
+        } else if (src == cutItem) {
+            textArea.cut();
+        } else if (src == copyItem) {
+            textArea.copy();
+        } else if (src == pasteItem) {
+            textArea.paste();
+        } else if (src == selectAllItem) {
+            textArea.selectAll();
+        } else if (src == fontArial || src == fontConsolas || src == fontTimes) {
+            currentFont = ae.getActionCommand();
+            textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
+        } else if (src == size12 || src == size16 || src == size20 || src == size24) {
+            currentFontSize = Integer.parseInt(ae.getActionCommand());
+            textArea.setFont(new Font(currentFont, Font.PLAIN, currentFontSize));
+        } else if (src == foregroundColorItem) {
+            changeForegroundColor();
+        } else if (src == backgroundColorItem) {
+            changeBackgroundColor();
         }
+    }
+
+    private void openFile() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+                textArea.read(br, null);
+                frame.setTitle(file.getName() + " - Notepad");
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(frame, "Error opening file: " + ex.getMessage());
+            }
+        }
+    }
+
+    private void saveFile() {
+        JFileChooser chooser = new JFileChooser();
+        if (chooser.showSaveDialog(frame) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(file))) {
+                textArea.write(bw);
+                frame.setTitle(file.getName() + " - Notepad");
+            } catch (IOException ex) {
+                JOptionPane.showMessageDialog(frame, "Error saving file: " + ex.getMessage());
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(NotepadSwing::new);
     }
 }
